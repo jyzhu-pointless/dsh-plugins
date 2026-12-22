@@ -243,9 +243,29 @@ describe("selection status stream", () => {
       await reader.cancel();
     });
     const text = await readUntil(reader, "Lines Selected");
-    expect(text).toContain(
-      '{"type":"status","connected":true,"text":"⧉ 3 Lines Selected","lines":3,"detail":"src/example.ts #L10-L12"}',
-    );
+    const line = text.split("\n").find((entry) => entry.includes("3 Lines Selected"));
+    expect(line).toBeDefined();
+    const event = JSON.parse(line!.slice("data: ".length)) as {
+      type: string;
+      connected: boolean;
+      text: string;
+      lines: number;
+      detail: string;
+      reference: Record<string, unknown>;
+    };
+    expect(event).toMatchObject({
+      type: "status",
+      connected: true,
+      text: "⧉ 3 Lines Selected",
+      lines: 3,
+      detail: "src/example.ts #L10-L12",
+    });
+    expect(event.reference).toEqual({
+      kind: "selection",
+      path: "src/example.ts",
+      label: "example.ts:10–12",
+      ranges: [{ start: 10, end: 12 }],
+    });
     expect(text).not.toContain("secret selection");
     ide.broadcast({
       ...selected,

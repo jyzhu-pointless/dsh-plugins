@@ -20,7 +20,6 @@ import {
 import { localizeRemoteCommandList } from "./command-localization.js";
 import { DiagnosticInput } from "./diagnostics-input.js";
 import { subscribeIdeEvents } from "./ide-stream.js";
-import type { InputActions } from "./diagnostics-stream.js";
 import { sendDiagnosticFix, type DiagnosticFixSessions } from "./diagnostic-fix.js";
 import {
   insertSelectionReference,
@@ -31,6 +30,12 @@ import {
 } from "./selection-references.js";
 import { statusButtonText, statusButtonVisible } from "./status-label.js";
 import { IdeStatusControl, STATUS_ORDER, STATUS_PILL_CSS } from "./status-picker.js";
+import {
+  bindReferenceContext,
+  ReferenceDock,
+  selectSentReferences,
+  SentReferences,
+} from "./reference-tag.js";
 const STATUS_STYLE_ID = "dsh-ide-selection-status";
 const SELECT_IDE_COMMAND = "select-ide";
 
@@ -153,17 +158,19 @@ export function SelectionStatus({ sessionId }: { sessionId?: string }): ReactEle
   });
 }
 
-interface SlotComponentProps {
-  sessionId?: string;
-  inputActions?: InputActions;
-  sendFix?: (sessionId: string, text: string, signal: AbortSignal) => Promise<void>;
+interface SlotRegisterOptions {
+  name: string;
+  id?: string;
+  order?: number;
+  select?: (owner: { source?: unknown }) => unknown;
+  locale?: string;
 }
 
 interface ClientSlots {
   inject: (name: string, register: () => () => void) => void;
   register: (
-    options: { name: string; id: string; order: number },
-    component: (props: SlotComponentProps) => ReactElement | null,
+    options: SlotRegisterOptions,
+    component: (props: any) => ReactElement | null,
   ) => () => void;
 }
 
@@ -209,9 +216,28 @@ export const inject = ["slots"];
  */
 const STATUS_SLOTS = ["conversation.composer.dock", "conversation.hero.options"] as const;
 
-/** Register the IDE status pill in both seats and the `/select-ide` popup picker. */
+/** Register the IDE status pill, live/sent reference tags, and the `/select-ide` popup picker. */
 export function apply(ctx: ClientContext): void {
   clientContext = ctx;
+  bindReferenceContext(ctx);
+  // A reference the user can see above the composer before sending it; the dock
+  // sits directly above the input card and renders nothing while disconnected.
+  ctx.slots.inject("conversation.input.dock", () =>
+    ctx.slots.register(
+      { name: "conversation.input.dock", id: "ide-reference-tag", order: 50 },
+      (props) => createElement(ReferenceDock, { sessionId: props.sessionId }),
+    ),
+  );
+  // The same tag, read back from the durable user-message source after sending.
+  ctx.slots.inject("conversation.chat.user.before", () =>
+    ctx.slots.register(
+      {
+        name: "conversation.chat.user.before",
+        select: selectSentReferences,
+      },
+      (props) => createElement(SentReferences, props),
+    ),
+  );
   for (const name of STATUS_SLOTS) {
     ctx.slots.inject(name, () =>
       ctx.slots.register({ name, id: "ide-selection", order: STATUS_ORDER }, SelectionStatus),

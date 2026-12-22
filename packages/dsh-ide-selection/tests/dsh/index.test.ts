@@ -336,4 +336,82 @@ describe("IDE selection context plugin", () => {
     expect(harness.getSelectionCalls()).toBe(1);
     expect((decision as { messages: unknown[] }).messages).toHaveLength(1);
   });
+
+  it("tags the durable user message with the active selection and injects the selected context once", async () => {
+    const harness = await createHarness();
+    const decision = (await harness.dispatch()) as PreStepDecision;
+    if (decision.kind !== "enter") throw new Error("expected the step to be admitted");
+    const [user, context] = decision.messages;
+    expect(user?.source).toMatchObject({
+      kind: "user",
+      ideReferences: [
+        {
+          kind: "selection",
+          path: "example.ts",
+          label: "example.ts:3",
+          ranges: [{ start: 3, end: 3 }],
+        },
+      ],
+    });
+    expect(JSON.stringify(user)).not.toContain("const selected = 1;");
+    expect(context?.source).toMatchObject({ kind: "ide-selection-context" });
+    expect(JSON.stringify(context)).toContain("const selected = 1;");
+    // The plugin tag survives Session append, JSON serialization, and event derivation.
+    const events = decision.messages.map((message) =>
+      harness.session.append("user/message", message, { surfaceOp: "append" }),
+    );
+    const restored = JSON.parse(JSON.stringify(events)) as SessionEvent[];
+    const derived = restored
+      .map((event) => deriveEventMessage(event))
+      .filter((message) => message !== null);
+    expect(derived[0]?.source).toMatchObject({
+      kind: "user",
+      ideReferences: [{ kind: "selection", path: "example.ts", ranges: [{ start: 3, end: 3 }] }],
+    });
+  });
+
+  it("references the visible window when there is no selection, and prefers a selection when both exist", async () => {
+    const windowOnly: EditorSelectionSnapshot = {
+      ...initialSnapshot,
+      ranges: [],
+      window: { startLine: 4, endLine: 5, text: "const w1 = 1;\nconst w2 = 2;" },
+    };
+    const harness = await createHarness({ snapshot: windowOnly });
+    const decision = (await harness.dispatch()) as PreStepDecision;
+    if (decision.kind !== "enter") throw new Error("expected the step to be admitted");
+    const [user, context] = decision.messages;
+    expect(user?.source).toMatchObject({
+      kind: "user",
+      ideReferences: [
+        {
+          kind: "window",
+          path: "example.ts",
+          label: "example.ts:5–6",
+          ranges: [{ start: 5, end: 6 }],
+        },
+      ],
+    });
+    expect(JSON.stringify(user)).not.toContain("const w1 = 1;");
+    const contextText = JSON.stringify(context);
+    expect(contextText).toContain("window");
+    expect(contextText).toContain("const w1 = 1;");
+    expect(contextText).toContain("const w2 = 2;");
+    expect(contextText).not.toContain("The user selected");
+
+    // With both a selection and a window present, only the selection is referenced and attached.
+    const both: EditorSelectionSnapshot = {
+      ...initialSnapshot,
+      window: { startLine: 0, endLine: 9, text: "const windowOnly = true;" },
+    };
+    const harnessBoth = await createHarness({ snapshot: both });
+    const decisionBoth = (await harnessBoth.dispatch()) as PreStepDecision;
+    if (decisionBoth.kind !== "enter") throw new Error("expected the step to be admitted");
+    expect(decisionBoth.messages[0]?.source).toMatchObject({
+      kind: "user",
+      ideReferences: [{ kind: "selection", label: "example.ts:3" }],
+    });
+    const bothText = JSON.stringify(decisionBoth);
+    expect(bothText).toContain("const selected = 1;");
+    expect(bothText).not.toContain("const windowOnly = true;");
+  });
 });

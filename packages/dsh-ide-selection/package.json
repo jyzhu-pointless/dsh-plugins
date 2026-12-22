@@ -1,10 +1,10 @@
 {
   "name": "@balaenis/dsh-ide-selection",
-  "version": "0.5.2",
-  "description": "Shows the current VS Code selection and adds it to accepted human turns.",
+  "version": "0.6.0",
+  "description": "Shows the current VS Code selection or visible window as code references in DSH and adds them to accepted human turns.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/pzyyll/dsh-plugins.git",
+    "url": "https://github.com/jyzhu-pointless/dsh-plugins.git",
     "directory": "packages/dsh-ide-selection"
   },
   "files": [

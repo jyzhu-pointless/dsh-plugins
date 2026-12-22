@@ -2,10 +2,19 @@
 // ABOUTME: Share the IDE connection with browser events and stop it when the plugin unloads.
 import type { Context } from "@deepseek-ai/cordis";
 import type { PreStepDecision } from "@deepseek-ai/dsh-agent";
-import { createUserMessage, type ContextFormed } from "@deepseek-ai/dsh-llm";
+import {
+  createUserMessage,
+  freezeMessage,
+  type ContextFormed,
+  type UserMessage,
+} from "@deepseek-ai/dsh-llm";
 import z from "@deepseek-ai/schemastery";
 import { isAbsolute } from "node:path";
-import { formatEditorContext } from "../shared/format.js";
+import {
+  formatEditorContext,
+  formatReferenceContext,
+  formatReferenceTag,
+} from "../shared/format.js";
 import { defaultLockDir } from "../shared/lock.js";
 import { registerSelectionStatus } from "./status-stream.js";
 import { registerTargetApi } from "./target-api.js";
@@ -16,6 +25,22 @@ declare module "@deepseek-ai/dsh-llm" {
   interface MessageSourceMap {
     "ide-selection-context": { kind: "ide-selection-context" } & ContextFormed;
   }
+}
+
+/** Attach the code-free IDE reference tag to the durable direct user message(s) of this step. */
+function attachReferenceTags(
+  messages: readonly UserMessage[],
+  tag: ReturnType<typeof formatReferenceTag>,
+): readonly UserMessage[] {
+  if (tag === undefined) return messages;
+  return messages.map((message) => {
+    if (message.source.kind !== "user") return message;
+    const source = message.source as typeof message.source & {
+      ideReferences?: ReturnType<typeof formatReferenceTag>[];
+    };
+    if (source.ideReferences !== undefined) return message;
+    return freezeMessage({ ...message, source: { ...source, ideReferences: [tag] } });
+  });
 }
 
 const FIRST_STEP = 1;
@@ -91,11 +116,14 @@ export function apply(ctx: Context, config: Config = {}): void {
       try {
         const snapshot = await connections.read(agent.id, cwd, readSignal);
         if (!snapshot || readSignal.aborted) return decision;
-        const text = formatEditorContext(snapshot, { maxChars });
+        const tag = formatReferenceTag(snapshot);
+        const text =
+          formatReferenceContext(snapshot, { maxChars }) ??
+          formatEditorContext(snapshot, { maxChars });
         return {
           ...decision,
           messages: [
-            ...decision.messages,
+            ...attachReferenceTags(decision.messages, tag),
             createUserMessage({
               content: [{ type: "text", text }],
               source: { kind: name, form: "snapshot", sections: [{ name, text }] },

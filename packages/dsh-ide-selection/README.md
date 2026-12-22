@@ -34,13 +34,25 @@ Reload VS Code after installation.
 
 The extension runs in a trusted local workspace. It does not start dsh. If it does not start, check the **DSH IDE Selection** output channel.
 
+### Reference tags (local fork)
+
+While a trusted local file is open in the VS Code editor, a reference tag appears directly above the dsh composer:
+
+- **With a selection**: a `Selection` tag such as `migration.rs:33–37`, carrying the selected code.
+- **Without a selection**: a `Visible window` tag such as `migration.rs:33–60`, carrying the lines currently visible in the editor (`editor.visibleRanges`).
+- **Both present**: only the selection is shown and sent, so the same code never appears twice.
+
+The tag holds only kind, path and line ranges; hover for the full title. After sending, the same tag is rendered above that user message bubble in Chat. It is recorded as `source.ideReferences` on the durable `user/message` and persisted with the session; the code text is never copied into the bubble. The model receives the existing `<system-reminder>` context (wrapped as `<ide-reference kind="window">` for window references) — once only.
+
+Window text comes from VS Code's in-memory document buffer, never from disk, and refreshes on scroll or tab changes. With multiple selections only the first range is referenced. The upstream auto-insert of `@path#Lx` chips on every selection change is removed; the explicit right-click **Add to DSH Chat** action remains. Do not reference secrets.
+
 ## Use
 
-1. In VS Code, select the text you want dsh to see. Several selections are kept. If nothing is selected, dsh receives only the open file path.
+1. Open the file to reference in VS Code. A selection wins; otherwise the visible window is referenced.
 2. Start dsh in the workspace root that contains the VS Code folder.
-3. Send a message.
+3. Confirm the tag above the composer, then send your message.
 
-The latest selection received over the live IDE connection is included with the message and kept in the session. It is not added for a subagent. You can still send a message when VS Code is not connected. Do not select secrets.
+The latest reference received over the live IDE connection is included with the message and kept in the session history. It is not added for a subagent. You can still send a message when VS Code is not connected. Do not select secrets.
 
 The Web UI composer always shows the IDE status:
 

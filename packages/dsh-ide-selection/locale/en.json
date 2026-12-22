@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "IDE selection",
-    "description": "Shows the current VS Code selection and adds it to accepted human turns.",
+    "title": "IDE references",
+    "description": "Shows the current VS Code selection or visible window as a reference tag and sends it with the message.",
     "detail": "docs/detail.md"
   }
 }

@@ -8,10 +8,13 @@ import { discoverLocks, workspaceMatchDistance } from "./lock.js";
 import { ideLockId, type AvailableIde } from "./ide.js";
 import {
   AUTH_HEADER,
+  MAX_VISIBLE_WINDOW_CHARS,
+  MAX_VISIBLE_WINDOW_LINES,
   PROTOCOL_VERSION,
   type EditorSelectionSnapshot,
   type IdeLockFile,
   type Position,
+  type VisibleWindow,
 } from "./protocol.js";
 
 const MAX_FRAME_BYTES = 1024 * 1024;
@@ -106,6 +109,7 @@ export function validateSnapshot(
     (typeof value.receivedAt !== "number" || !Number.isFinite(value.receivedAt))
   )
     return undefined;
+  const window = validateVisibleWindow(value.window);
   return {
     source: "vscode",
     filePath,
@@ -113,8 +117,29 @@ export function validateSnapshot(
       ? { workspaceFolder: value.workspaceFolder }
       : {}),
     ranges,
+    ...(window === undefined ? {} : { window }),
     ...(typeof value.receivedAt === "number" ? { receivedAt: value.receivedAt } : {}),
   };
+}
+
+function validateVisibleWindow(value: unknown): VisibleWindow | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return undefined;
+  const { startLine, endLine, text } = value;
+  if (
+    typeof startLine !== "number" ||
+    typeof endLine !== "number" ||
+    !Number.isSafeInteger(startLine) ||
+    !Number.isSafeInteger(endLine) ||
+    startLine < 0 ||
+    endLine < startLine ||
+    endLine - startLine + 1 > MAX_VISIBLE_WINDOW_LINES ||
+    typeof text !== "string" ||
+    text.length === 0 ||
+    text.length > MAX_VISIBLE_WINDOW_CHARS
+  )
+    return undefined;
+  return { startLine, endLine, text };
 }
 
 function readCandidate(

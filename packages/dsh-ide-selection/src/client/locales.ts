@@ -8,6 +8,12 @@ export const LOCALE_NS = "ide-selection";
 export const en = {
   "command.description": "Choose which local IDE supplies selection context for this session",
   "status.connected": "IDE connected",
+  "reference.selection": "Selection",
+  "reference.window": "Visible window",
+  "reference.aria": "{kind}: {label}",
+  "reference.title.selection": "Selection from {path} ({ranges}) — sent with your next message",
+  "reference.title.window":
+    "Visible editor lines in {path} ({ranges}) — sent with your next message",
   "status.disconnected": "No IDE connected",
   "diagnostics.retry": "Retry insertion",
   "diagnostics.insertFix": "Insert fix prompt",
@@ -41,6 +47,11 @@ export const en = {
 export const zh = {
   "command.description": "选择本会话由哪个本地 IDE 提供选区",
   "status.connected": "IDE 已连接",
+  "reference.selection": "选区",
+  "reference.window": "可见窗口",
+  "reference.aria": "{kind}：{label}",
+  "reference.title.selection": "来自 {path} 的选区（{ranges}）——将随下一条消息发送",
+  "reference.title.window": "{path} 的编辑器当前可见行（{ranges}）——将随下一条消息发送",
   "status.disconnected": "尚未连接任何 IDE",
   "diagnostics.retry": "重试插入",
   "diagnostics.insertFix": "插入修复提示",

@@ -1,13 +1,13 @@
 {
   "name": "dsh-ide-selection-vscode",
   "displayName": "DSH IDE Selection (VS Code)",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "Shares VS Code editor selections with the local DSH IDE bridge.",
+  "description": "Shares VS Code editor selections and the visible editor window with the local DSH IDE bridge.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/pzyyll/dsh-plugins.git",
+    "url": "https://github.com/jyzhu-pointless/dsh-plugins.git",
     "directory": "packages/dsh-ide-selection/ide-plugins/vscode"
   },
   "publisher": "balaenis",

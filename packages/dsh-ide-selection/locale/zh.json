@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "IDE 选区",
-    "description": "显示当前 VS Code 选区，并把它加入已接受的人类回合。",
+    "title": "IDE 引用",
+    "description": "显示当前 VS Code 选区或可见窗口为引用标签，并随消息发送。",
     "detail": "docs/detail.zh-CN.md"
   }
 }

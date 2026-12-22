@@ -61,6 +61,7 @@ vi.mock("vscode", () => {
       createStatusBarItem: vi.fn(() => ({ show: vi.fn(), dispose: vi.fn() })),
       onDidChangeActiveTextEditor: register,
       onDidChangeTextEditorSelection: register,
+      onDidChangeTextEditorVisibleRanges: register,
       tabGroups: { onDidChangeTabs: register },
     },
     languages: {
@@ -181,11 +182,11 @@ describe("VS Code extension lifecycle", () => {
       expect((await stat(lockDir)).mode & 0o777).toBe(0o700);
       expect((await stat(path)).mode & 0o777).toBe(0o600);
     }
-    expect(state.listeners).toHaveLength(5);
+    expect(state.listeners).toHaveLength(6);
 
     const updatedWorkspace = join(lockDir, "updated-workspace");
     state.workspaceFolders = [{ uri: { fsPath: updatedWorkspace } }];
-    state.listeners[4]!();
+    state.listeners[5]!();
     await vi.waitFor(async () => {
       const updated = JSON.parse(await readFile(path, "utf8")) as typeof initial;
       expect(updated.workspaceFolders).toEqual([updatedWorkspace]);
@@ -196,7 +197,7 @@ describe("VS Code extension lifecycle", () => {
     const writeStarted = new Promise<void>((resolve) => {
       state.writeStarted = resolve;
     });
-    state.listeners[4]!();
+    state.listeners[5]!();
     await writeStarted;
 
     let cleanupFinished = false;

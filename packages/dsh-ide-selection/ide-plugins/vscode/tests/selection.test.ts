@@ -57,15 +57,23 @@ function editor(
     start: { line: number; character: number };
     end: { line: number; character: number };
   }> = [],
+  options: {
+    lines?: string[];
+    visibleRanges?: Array<{ start: { line: number }; end: { line: number } }>;
+  } = {},
 ) {
   const uri = { scheme: "file", fsPath: path };
+  const lines = options.lines ?? [];
   const document = {
     uri,
+    lineCount: lines.length,
+    lineAt: (line: number) => ({ text: lines[line] ?? "" }),
     getText: (selection: { text: string }) => selection.text,
   };
   return {
     document,
     selections: selections.map(({ empty, ...selection }) => ({ ...selection, isEmpty: empty })),
+    visibleRanges: options.visibleRanges,
   };
 }
 
@@ -145,5 +153,66 @@ describe("getActiveSelectionSnapshot", () => {
 
     state.tabs = [];
     expect(getActiveSelectionSnapshot()).toBeUndefined();
+  });
+
+  it("captures the visible editor window as the window when nothing is selected", async () => {
+    state.activeTextEditor = editor("/work/file.ts", [], {
+      lines: ["zero", "one", "two", "three", "four"],
+      visibleRanges: [{ start: { line: 1 }, end: { line: 3 } }],
+    });
+    // visibleRanges union: min start line 1 .. max end line 3
+    const { getActiveSelectionSnapshot } = await import("../src/selection.js");
+    const snapshot = getActiveSelectionSnapshot();
+    expect(snapshot?.ranges).toEqual([]);
+    expect(snapshot?.window).toEqual({ startLine: 1, endLine: 3, text: "one\ntwo\nthree" });
+  });
+
+  it("keeps the selection while still reporting its visible window", async () => {
+    state.activeTextEditor = editor(
+      "/work/file.ts",
+      [
+        {
+          empty: false,
+          text: "two",
+          start: { line: 2, character: 0 },
+          end: { line: 2, character: 3 },
+        },
+      ],
+      {
+        lines: ["zero", "one", "two", "three"],
+        visibleRanges: [{ start: { line: 1 }, end: { line: 2 } }],
+      },
+    );
+    const { getActiveSelectionSnapshot } = await import("../src/selection.js");
+    const snapshot = getActiveSelectionSnapshot();
+    expect(snapshot?.ranges).toHaveLength(1);
+    expect(snapshot?.ranges[0]?.text).toBe("two");
+    expect(snapshot?.window).toEqual({ startLine: 1, endLine: 2, text: "one\ntwo" });
+  });
+
+  it("bounds the visible window to the line and character limits and omits it without visible ranges", async () => {
+    const huge = Array.from({ length: 500 }, (_, index) => `line-${index}`);
+    const { readVisibleWindow } = await import("../src/selection.js");
+    const bounded = readVisibleWindow(
+      editor("/work/big.ts", [], {
+        lines: huge,
+        visibleRanges: [{ start: { line: 0 }, end: { line: 499 } }],
+      }) as never,
+    );
+    expect(bounded).toBeDefined();
+    expect(bounded!.startLine).toBe(0);
+    expect(bounded!.endLine).toBe(399);
+    expect(bounded!.text.split("\n")).toHaveLength(400);
+
+    const wide = readVisibleWindow(
+      editor("/work/wide.ts", [], {
+        lines: ["a".repeat(70_000)],
+        visibleRanges: [{ start: { line: 0 }, end: { line: 0 } }],
+      }) as never,
+    );
+    expect(wide).toEqual({ startLine: 0, endLine: 0, text: "a".repeat(64_000) });
+
+    const none = readVisibleWindow(editor("/work/none.ts", [], { lines: ["x"] }) as never);
+    expect(none).toBeUndefined();
   });
 });

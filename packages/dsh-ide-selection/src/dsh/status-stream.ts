@@ -6,7 +6,8 @@ import type {} from "@deepseek-ai/dsh-host-webserver";
 import type {} from "@deepseek-ai/dsh-client-connection";
 import { SessionId } from "@deepseek-ai/dsh-session";
 import { selectionStatusText } from "../shared/status.js";
-import { formatSelectionReferences } from "../shared/format.js";
+import { formatReferenceTag, formatSelectionReferences } from "../shared/format.js";
+import type { IdeReferenceTag } from "../shared/protocol.js";
 import type { SelectionReference } from "../shared/selection-reference.js";
 import type { FollowUpdate } from "../shared/watch.js";
 import { diagnosticInputEvent, type DiagnosticInputEvent } from "./diagnostics-stream.js";
@@ -17,7 +18,14 @@ export const SELECTION_EVENTS_PATH = "/ide-selection/events";
 
 export type SelectionStatusEvent =
   | { connected: false; disabled?: true }
-  | { connected: true; text: string; lines: number; detail?: string };
+  | {
+      connected: true;
+      text: string;
+      lines: number;
+      detail?: string;
+      /** Current code reference (selection first, else visible window); carries no code text. */
+      reference?: IdeReferenceTag;
+    };
 
 export type IdeEvent =
   | ({ type: "status" } & SelectionStatusEvent)
@@ -32,12 +40,15 @@ export interface SelectionHubOptions {
 
 export function statusFromUpdate(update: FollowUpdate): SelectionStatusEvent {
   if (update.type === "disconnected") return { connected: false };
-  const status = selectionStatusText(update.type === "cleared" ? undefined : update.snapshot);
+  const snapshot = update.type === "cleared" ? undefined : update.snapshot;
+  const status = selectionStatusText(snapshot);
+  const reference = snapshot === undefined ? undefined : formatReferenceTag(snapshot);
   return {
     connected: true,
     text: status.text,
     lines: status.lines,
     ...(status.detail ? { detail: status.detail } : {}),
+    ...(reference ? { reference } : {}),
   };
 }
 
